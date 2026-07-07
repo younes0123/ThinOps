@@ -28,15 +28,13 @@
 # ۱. دریافت پروژه از گیت‌هاب
 git clone https://github.com/younes-salimnezhad/ThinOps.git
 
-# ۲. انتقال فایل اسکریپت به مسیر سیستمی لینوکس با نام استاندارد
-sudo mv ThinOps/thinops.sh /usr/local/bin/thinops
+# ۲. . با ستاره جادویی (*.sh) هر اسکریپتی که تو پوشه هست رو برمی‌داریم و نصب می‌کنیم!
+sudo mv ThinOps/*.sh /usr/local/bin/thinops
 
-# ۳. اعطای دسترسی اجرایی به ابزار
-sudo chmod +x /usr/local/bin/thinops
+# 3. دسترسی اجرا می‌دیم و پوشه اضافی رو پاک می‌کنیم
+sudo chmod +x /usr/local/bin/thinops && rm -rf ThinOps
 
-# ۴. پاک‌سازی پوشه دانلودشده اولیه از روی سرور
-rm -rf ThinOps
-```
+
 
 > **💡 نکته مهم:** اگر نام فایل اسکریپت در مخزن شما `disk-manager.sh` است، در مرحله دوم دستور زیر را جایگزین کنید:
 > ```bash
