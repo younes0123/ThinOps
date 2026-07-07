@@ -34,7 +34,7 @@ sudo mv ThinOps/*.sh /usr/local/bin/thinops
 # 3. دسترسی اجرا می‌دیم و پوشه اضافی رو پاک می‌کنیم
 sudo chmod +x /usr/local/bin/thinops && rm -rf ThinOps
 
-
+```bash
 
 > **💡 نکته مهم:** اگر نام فایل اسکریپت در مخزن شما `disk-manager.sh` است، در مرحله دوم دستور زیر را جایگزین کنید:
 > ```bash
@@ -47,7 +47,7 @@ sudo chmod +x /usr/local/bin/thinops && rm -rf ThinOps
 
 پس از نصب، ابزار **ThinOps** به صورت یک دستور سیستمی سراسری در آمده است. در هر پوشه‌ای از سرور که هستید، کافی است دستور زیر را اجرا کنید تا منوی مدیریت باز شود:
 
-```bash
+
 sudo thinops
 ```
 
