@@ -26,7 +26,7 @@
 
 ```bash
 # ۱. دریافت پروژه از گیت‌هاب
-git clone [https://github.com/younes-salimnezhad/ThinOps.git](https://github.com/younes-salimnezhad/ThinOps.git)
+git clone https://github.com/younes-salimnezhad/ThinOps.git
 
 # ۲. انتقال فایل اسکریپت به مسیر سیستمی لینوکس با نام استاندارد
 sudo mv ThinOps/thinops.sh /usr/local/bin/thinops
