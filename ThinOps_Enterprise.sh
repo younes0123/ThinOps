@@ -41,7 +41,6 @@ create_disk() {
         return
     fi
     
-    # [Security Upgrade 1] - Sanitize Input (جلوگیری از Path Traversal)
     if [[ ! "$DISK_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
         echo -e "${RED}Error: Invalid name! Use only letters, numbers, -, and _.${NC}"
         return
@@ -64,7 +63,6 @@ create_disk() {
     echo -e "${YELLOW}\n[1/7] Creating ${DISK_SIZE}GB thin image file...${NC}"
     truncate -s "${DISK_SIZE}G" "$IMAGE_PATH"
     
-    # [Security Upgrade 3] - قفل کردن فایل Image فقط برای Root
     echo -e "${YELLOW}[2/7] Securing image file permissions...${NC}"
     chmod 600 "$IMAGE_PATH"
 
@@ -74,25 +72,20 @@ create_disk() {
     echo -e "${YELLOW}[4/7] Creating clean mount point...${NC}"
     mkdir -p "$MOUNT_POINT"
 
-    # فعال‌سازی پرچم discard برای آزادسازی لحظه‌ای و خودکار فضای خالی‌شده
-    # [Security Upgrade 2] - استفاده از nosuid و nodev به صورت موقت در خط فرمان (اختیاری ولی امن‌تر)
     echo -e "${YELLOW}[5/7] Mounting loop device with real-time discard enabled...${NC}"
     mount -o loop,discard,nosuid,nodev "$IMAGE_PATH" "$MOUNT_POINT"
 
     echo -e "${YELLOW}[6/7] Backing up /etc/fstab & writing permanent configuration...${NC}"
     cp /etc/fstab "$FSTAB_BACKUP"
     
-    # [Security Upgrade 2] - استفاده از nosuid و nodev برای پایداری و امنیت دسترسی
     FSTAB_ENTRY="${IMAGE_PATH} ${MOUNT_POINT} ext4 loop,discard,nosuid,nodev 0 2"
     if ! grep -qs "$FSTAB_ENTRY" /etc/fstab; then
         echo "$FSTAB_ENTRY" >> /etc/fstab
     fi
 
-    # --- سپر ۳ لایه ممیزی امنیت بوت همراه با Auto-Rollback ---
     echo -e "${YELLOW}[7/7] 🛡️  Running Deep Security & Reboot-Safety Audit...${NC}"
     systemctl daemon-reload
 
-    # لایه ۱: بررسی سینتکس با findmnt
     echo -e "   ├── 🔍 Layer 1: Checking /etc/fstab syntax integrity..."
     if command -v findmnt >/dev/null 2>&1 && ! findmnt --verify > /dev/null 2>&1; then
         echo -e "${RED}   ├── ❌ CRITICAL: Syntax error in /etc/fstab detected!${NC}"
@@ -106,7 +99,6 @@ create_disk() {
         echo -e "${GREEN}   ├── ✔  Syntax Check: PASSED (No formatting errors)${NC}"
     fi
 
-    # لایه ۲: اجرای mount -a و ضبط اخطارهای مخفی
     echo -e "   ├── ⚙️  Layer 2: Executing 'mount -a' silent error hunter..."
     MOUNT_LOG=$(mount -a 2>&1)
     MOUNT_EXIT=$?
@@ -124,7 +116,6 @@ create_disk() {
         echo -e "${GREEN}   ├── ✔  Mount Test: PASSED (Exit code 0, zero hidden warnings)${NC}"
     fi
 
-    # لایه ۳: تأیید اتصال از جدول کرنل
     echo -e "   ├── ⚓ Layer 3: Verifying kernel mount table..."
     if mountpoint -q "$MOUNT_POINT"; then
         echo -e "${GREEN}   └── ✔  Kernel Check: PASSED (Disk actively mounted)${NC}"
@@ -151,12 +142,11 @@ upgrade_disk() {
     echo -e "${CYAN}\n--- [ ۲. ارتقا و افزایش حجم دیسک موجود (Online Resize) ] ---${NC}"
     
     echo -e "${YELLOW}Available Client Disks:${NC}"
-    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9, "(" $5 ")"}' | grep "\.img"
+    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9, "(" $5 ")"}' | grep -v "backup" | grep "\.img"
     echo ""
 
     read -p "Enter Client/Project Name to Upgrade (e.g. boodeet): " DISK_NAME
     
-    # Sanitize Input
     if [[ ! "$DISK_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
         echo -e "${RED}Error: Invalid name! Use only letters, numbers, -, and _.${NC}"
         return
@@ -213,12 +203,11 @@ delete_disk() {
     echo -e "${RED}\n--- [ ۳. حذف و پاک‌سازی کامل دیسک مشتری (Clean Teardown) ] ---${NC}"
     
     echo -e "${YELLOW}Available Client Disks:${NC}"
-    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9, "(" $5 ")"}' | grep "\.img"
+    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9, "(" $5 ")"}' | grep -v "backup" | grep "\.img"
     echo ""
 
     read -p "Enter Client/Project Name to DELETE (e.g. boodeet): " DISK_NAME
     
-    # Sanitize Input
     if [[ ! "$DISK_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
         echo -e "${RED}Error: Invalid name! Use only letters, numbers, -, and _.${NC}"
         return
@@ -275,18 +264,19 @@ show_dashboard() {
     echo -e "${GREEN}  📊 داشبورد هوشمند مانیتورینگ دیسک‌ها (Thin vs. Physical Consumption) 📊  ${NC}"
     echo -e "${CYAN}===================================================================================${NC}"
     
-    # بررسی وجود دیسک
-    if [ -z "$(ls -A "$STORAGE_DIR" 2>/dev/null | grep '\.img$')" ]; then
+    if [ -z "$(ls -A "$STORAGE_DIR" 2>/dev/null | grep '\.img$' | grep -v 'backup')" ]; then
         echo -e "${YELLOW}هیچ دیسک مجازی در سرور یافت نشد! ابتدا با گزینه ۱ دیسک جدید بسازید.${NC}\n"
         return
     fi
 
-    # هدر جدول با ستون‌بندی دقیق
     printf "${YELLOW}%-15s | %-14s | %-16s | %-12s | %-15s${NC}\n" "Project Name" "Virtual Size" "Physical Used" "Inside Used%" "Mount Status"
     echo -e "${CYAN}-----------------------------------------------------------------------------------${NC}"
 
     for img in "$STORAGE_DIR"/*.img; do
         [ -e "$img" ] || continue
+        # اسکیپ کردن فایل‌های بک‌آپ در داشبورد اصلی
+        if [[ "$img" == *"_backup_"* ]]; then continue; fi
+
         DISK_NAME=$(basename "$img" .img)
         MOUNT_POINT="${MOUNT_BASE}/${DISK_NAME}"
         
@@ -320,18 +310,17 @@ show_dashboard() {
 }
 
 # ==========================================
-# تابع منوی پنجم: اسنپ‌شات سریع (Quick Snapshot)
+# تابع منوی پنجم: اسنپ‌شات سریع (Quick Backup)
 # ==========================================
 snapshot_disk() {
     echo -e "${CYAN}\n--- [ ۵. تهیه اسنپ‌شات سریع از دیسک مشتری (Backup) ] ---${NC}"
     
     echo -e "${YELLOW}Available Client Disks:${NC}"
-    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9}' | grep "\.img"
+    ls -lh "$STORAGE_DIR" 2>/dev/null | awk '{print $9}' | grep -v "backup" | grep "\.img"
     echo ""
 
     read -p "Enter Client/Project Name to Backup (e.g. boodeet): " DISK_NAME
     
-    # Sanitize Input
     if [[ ! "$DISK_NAME" =~ ^[a-zA-Z0-9_-]+$ ]]; then
         echo -e "${RED}Error: Invalid name! Use only letters, numbers, -, and _.${NC}"
         return
@@ -349,7 +338,6 @@ snapshot_disk() {
     
     echo -e "${YELLOW}Creating snapshot... This may take a few moments depending on disk size.${NC}"
     
-    # استفاده از cp استاندارد (اگر سیستم فایل btrfs یا xfs باشد می‌توان از --reflink=auto برای سرعت بالا استفاده کرد)
     if cp "$IMAGE_PATH" "$BACKUP_PATH"; then
         echo -e "${GREEN}\n✅ SUCCESS! Snapshot created at: ${BACKUP_PATH}${NC}"
         chmod 600 "$BACKUP_PATH"
@@ -357,6 +345,66 @@ snapshot_disk() {
     else
         echo -e "${RED}\n🚨 ERROR: Failed to create snapshot!${NC}"
         log_action "SNAPSHOT" "$DISK_NAME" "FAILED"
+    fi
+}
+
+# ==========================================
+# تابع منوی ششم: مدیریت و حذف اسنپ‌شات‌ها
+# ==========================================
+manage_snapshots() {
+    echo -e "${CYAN}\n--- [ ۶. مدیریت و حذف اسنپ‌شات‌ها (Snapshot Manager) ] ---${NC}"
+    
+    shopt -s nullglob
+    SNAPSHOTS=("$STORAGE_DIR"/*_backup_*.img)
+    shopt -u nullglob
+
+    if [ ${#SNAPSHOTS[@]} -eq 0 ]; then
+        echo -e "${YELLOW}هیچ اسنپ‌شاتی در سرور یافت نشد!${NC}\n"
+        return
+    fi
+
+    echo -e "${YELLOW}لیست اسنپ‌شات‌های موجود:${NC}"
+    echo -e "${CYAN}----------------------------------------------------------------------${NC}"
+    printf "${GREEN}%-4s | %-35s | %-10s${NC}\n" "ردیف" "نام فایل اسنپ‌شات" "حجم فایل"
+    echo -e "${CYAN}----------------------------------------------------------------------${NC}"
+
+    for i in "${!SNAPSHOTS[@]}"; do
+        FILE_NAME=$(basename "${SNAPSHOTS[$i]}")
+        FILE_SIZE=$(du -h "${SNAPSHOTS[$i]}" | awk '{print $1}')
+        printf "%-4s | %-35s | %-10s\n" "$((i+1))" "$FILE_NAME" "$FILE_SIZE"
+    done
+    echo -e "${CYAN}----------------------------------------------------------------------${NC}"
+
+    read -p "برای حذف، شماره ردیف را وارد کنید (یا 0 برای بازگشت به منو): " SNAP_CHOICE
+
+    if ! [[ "$SNAP_CHOICE" =~ ^[0-9]+$ ]]; then
+        echo -e "${RED}خطا: فقط عدد وارد کنید!${NC}"
+        return
+    fi
+
+    if [ "$SNAP_CHOICE" -eq 0 ]; then
+        echo -e "${GREEN}بازگشت به منوی اصلی...${NC}\n"
+        return
+    fi
+
+    INDEX=$((SNAP_CHOICE-1))
+
+    if [ -n "${SNAPSHOTS[$INDEX]}" ]; then
+        TARGET_FILE="${SNAPSHOTS[$INDEX]}"
+        TARGET_NAME=$(basename "$TARGET_FILE")
+        
+        echo -e "${YELLOW}\n⚠️ آیا از حذف اسنپ‌شات '$TARGET_NAME' مطمئن هستید؟${NC}"
+        read -p "برای تایید حرف 'y' را تایپ کنید: " CONFIRM_DEL
+        
+        if [[ "$CONFIRM_DEL" == "y" || "$CONFIRM_DEL" == "Y" ]]; then
+            rm -f "$TARGET_FILE"
+            echo -e "${GREEN}\n✅ SUCCESS! اسنپ‌شات با موفقیت حذف شد و فضا آزاد گردید.${NC}\n"
+            log_action "DELETE_SNAPSHOT" "$TARGET_NAME" "SUCCESS"
+        else
+            echo -e "${GREEN}حذف لغو شد.${NC}\n"
+        fi
+    else
+        echo -e "${RED}خطا: شماره وارد شده نامعتبر است!${NC}"
     fi
 }
 
@@ -372,9 +420,10 @@ while true; do
     echo -e "3) 🗑️  Delete & Clean Up Client Disk (Clean Teardown)"
     echo -e "4) 📊  Disk Monitoring Dashboard (Thin vs. Actual Usage)"
     echo -e "5) 📸  Take Disk Snapshot (Quick Backup)"
-    echo -e "6) ❌  Exit"
+    echo -e "6) 🗂️  Manage & Delete Snapshots"
+    echo -e "7) ❌  Exit"
     echo -e "${CYAN}----------------------------------------------------${NC}"
-    read -p "Select an option [1-6]: " CHOICE
+    read -p "Select an option [1-7]: " CHOICE
 
     case $CHOICE in
         1) create_disk ;;
@@ -382,7 +431,8 @@ while true; do
         3) delete_disk ;;
         4) show_dashboard ;;
         5) snapshot_disk ;;
-        6) echo -e "${GREEN}Goodbye! 👋${NC}"; exit 0 ;;
-        *) echo -e "${RED}Invalid option! Please select from 1 to 6.${NC}" ;;
+        6) manage_snapshots ;;
+        7) echo -e "${GREEN}Goodbye! 👋${NC}"; exit 0 ;;
+        *) echo -e "${RED}Invalid option! Please select from 1 to 7.${NC}" ;;
     esac
 done
